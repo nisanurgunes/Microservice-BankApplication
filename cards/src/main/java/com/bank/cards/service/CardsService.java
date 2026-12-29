@@ -29,6 +29,22 @@ public class CardsService {
     cardsRepository.save(createNewCard(mobileNumber));
   }
 
+  /**
+   * Karti yoksa acar, varsa hicbir sey yapmaz. Olay tuketicisi bunu kullaniyor: ayni olayin ikinci
+   * kez gelmesi hata degil, yapilacak is yok demektir. REST ucundaki {@link #createCard} ise
+   * cagiran kisiye kartin zaten var oldugunu soylemek icin hata atmaya devam ediyor.
+   *
+   * @return kart bu cagriyla olustuysa {@code true}
+   */
+  public CardCreationResult createCardIfAbsent(String mobileNumber) {
+    Optional<Cards> existingCard = cardsRepository.findByCustomerMobileNumber(mobileNumber);
+    if (existingCard.isPresent()) {
+      return new CardCreationResult.AlreadyExists(existingCard.get().getCardId());
+    }
+    Cards savedCard = cardsRepository.save(createNewCard(mobileNumber));
+    return new CardCreationResult.Created(savedCard.getCardId());
+  }
+
   private Cards createNewCard(String mobileNumber) {
     Cards newCard = new Cards();
 

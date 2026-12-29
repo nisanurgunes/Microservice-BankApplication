@@ -36,6 +36,38 @@ services:
       service: microservice-db-config
 
 
+  # KAFKA (KRaft, tek dugum: ayri Zookeeper yok)
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    ports:
+      # 9092 konteynerler arasi, 29092 host uzerinden (IDE'den calistirinca)
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,CONTROLLER://kafka:9093,HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # Tek dugumde kopya sayisi 1 olmak zorunda
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
+
   # CONFIG SERVER
   configserver:
     image: gunesng022/configserver:s8
@@ -85,8 +117,11 @@ services:
     environment:
       SPRING_APPLICATION_NAME: accounts
       SPRING_PROFILES_ACTIVE: staging
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       accountsdb:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       configserver:
         condition: service_healthy
@@ -127,13 +162,42 @@ services:
     environment:
       SPRING_APPLICATION_NAME: cards
       SPRING_PROFILES_ACTIVE: staging
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       cardsdb:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       configserver:
         condition: service_healthy
       eurekaserver:
         condition: service_healthy
+    extends:
+      file: common-config.yml
+      service: microservice-base-config
+
+
+  # GATEWAY SERVER
+  gatewayserver:
+    image: gunesng022/gatewayserver:s8
+    container_name: gatewayserver-ms
+    ports:
+      - "8072:8072"
+    environment:
+      SPRING_APPLICATION_NAME: gatewayserver
+      SPRING_PROFILES_ACTIVE: staging
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8070/eureka/
+    depends_on:
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent http://localhost:8072/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
     extends:
       file: common-config.yml
       service: microservice-base-config

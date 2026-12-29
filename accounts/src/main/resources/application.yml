@@ -7,6 +7,17 @@ spring:
   config:
     import: "optional:configserver:http://localhost:8071,optional:configserver:http://configserver:8071"
 
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      # Tum kopyalar yazmayi onaylamadan gonderim basarili sayilmasin.
+      acks: all
+      properties:
+        # Uretici kendi sinif adini basliga yazmasin: tuketici tarafta ayni paket yok.
+        spring.json.add.type.headers: false
+
 management:
   endpoints:
     web:
@@ -36,3 +47,7 @@ info:
     name: accounts
     description: Microservice Accounts Application
     version: 1.0.0
+
+app:
+  kafka:
+    customer-registered-topic: customer.registered

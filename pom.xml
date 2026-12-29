@@ -16,6 +16,7 @@
         <module>loans</module>
         <module>configserver</module>
         <module>eurekaserver</module>
+        <module>gatewayserver</module>
     </modules>
 
     <!-- ===== GLOBAL PROPERTIES ===== -->

@@ -4,6 +4,7 @@ import com.bank.accounts.dto.AccountsDto;
 import com.bank.accounts.dto.CustomerDto;
 import com.bank.accounts.entity.Accounts;
 import com.bank.accounts.entity.Customer;
+import com.bank.accounts.event.CustomerEventPublisher;
 import com.bank.accounts.exception.CustomerAlreadyExistException;
 import com.bank.accounts.exception.ResourceNotFoundException;
 import com.bank.accounts.mapper.AccountsMapper;
@@ -19,13 +20,16 @@ public class AccountService {
 
   private final AccountsRepository accountsRepository;
   private final CustomerRepository customerRepository;
+  private final CustomerEventPublisher customerEventPublisher;
 
   public AccountService(
       AccountsRepository accountsRepository,
       CustomerRepository customerRepository,
+      CustomerEventPublisher customerEventPublisher,
       @Value("${address.defaultBranchAddress}") String defaultBranchAddress) {
     this.accountsRepository = accountsRepository;
     this.customerRepository = customerRepository;
+    this.customerEventPublisher = customerEventPublisher;
     this.defaultBranchAddress = defaultBranchAddress;
   }
 
@@ -49,7 +53,14 @@ public class AccountService {
     account.setAccountType(Accounts.AccountType.CHECKING);
     account.setBranchAddress(defaultBranchAddress);
 
-    accountsRepository.save(account);
+    Accounts savedAccount = accountsRepository.save(account);
+
+    // Olay kayit islemleri bittikten sonra yayinlaniyor: tuketici, henuz yazilmamis bir
+    // musteriyi okumaya calismasin.
+    customerEventPublisher.publishCustomerRegistered(
+        savedCustomer.getCustomerId(),
+        savedCustomer.getCustomerMobileNumber(),
+        savedAccount.getAccountNumber());
   }
 
   private String generateAccountNumber() {

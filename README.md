@@ -19,12 +19,14 @@ Spring Boot microservices project with Config Server + Eureka + three business s
 - `loans/` - Loans service
 - `configserver/` - Centralized configuration service
 - `eurekaserver/` - Service discovery
+- `gatewayserver/` - API gateway (single entry point)
 - `config-repo/` - Externalized environment configs
 - `docker-compose/staging/` - Staging compose setup
 
 ## Default Ports
 - Config Server: `8071`
 - Eureka Server: `8070`
+- Gateway Server: `8072`
 - Accounts Service: `8080`
 - Loans Service: `8090`
 - Cards Service: `9000`
@@ -82,9 +84,19 @@ From project root:
 docker compose -f docker-compose/staging/docker-compose.yml up -d
 ```
 
+The gateway image must exist locally or on Docker Hub. To build it locally:
+
+```bash
+mvn -pl gatewayserver compile jib:dockerBuild
+```
+
+Requests through the gateway: `http://localhost:8072/accounts/...`, `/loans/...` and `/cards/...`
+(`/cards/fetch` is forwarded to the cards service as `/api/fetch`).
+
 ## Health Checks
 - Config Server: `http://localhost:8071/actuator/health`
 - Eureka Server: `http://localhost:8070/actuator/health`
+- Gateway Server: `http://localhost:8072/actuator/health`
 - Accounts: `http://localhost:8080/actuator/health`
 - Loans: `http://localhost:8090/actuator/health`
 - Cards: `http://localhost:9000/actuator/health`

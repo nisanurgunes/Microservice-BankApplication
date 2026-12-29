@@ -44,7 +44,7 @@ services:
       file: common-config.yml
       service: microservice-configserver-config
     ports:
-      - "8072:8071"
+      - "8071:8071"
     healthcheck:
       test: "curl --fail --silent http://localhost:8071/actuator/health/readiness | grep UP || exit 1"
       interval: 10s
@@ -128,6 +128,31 @@ services:
         condition: service_healthy
       eurekaserver:
         condition: service_healthy
+    extends:
+      file: common-config.yml
+      service: microservice-base-config
+
+  # 9) GATEWAY SERVER
+  gatewayserver:
+    image: gunesng022/gatewayserver:s8
+    container_name: gatewayserver-ms-prod
+    ports:
+      - "8072:8072"
+    environment:
+      SPRING_APPLICATION_NAME: gatewayserver
+      SPRING_PROFILES_ACTIVE: prod
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8070/eureka/
+    depends_on:
+      configserver:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_healthy
+    healthcheck:
+      test: "curl --fail --silent http://localhost:8072/actuator/health/readiness | grep UP || exit 1"
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
     extends:
       file: common-config.yml
       service: microservice-base-config
