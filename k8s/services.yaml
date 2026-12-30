@@ -1,0 +1,423 @@
+# Spring Boot servisleri. Her kopya hazir olana kadar (readiness) trafik almaz.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: configserver
+spec:
+  selector:
+    app: configserver
+  ports:
+    - port: 8071
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: configserver
+spec:
+  selector:
+    matchLabels:
+      app: configserver
+  template:
+    metadata:
+      labels:
+        app: configserver
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: configserver
+          image: gunesng022/configserver:s8
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "git"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          ports:
+            - containerPort: 8071
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8071
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8071
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8071
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eurekaserver
+spec:
+  selector:
+    app: eurekaserver
+  ports:
+    - port: 8070
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eurekaserver
+spec:
+  selector:
+    matchLabels:
+      app: eurekaserver
+  template:
+    metadata:
+      labels:
+        app: eurekaserver
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: eurekaserver
+          image: gunesng022/eurekaserver:s8
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "staging"
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: "http://eurekaserver:8070/eureka/"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          ports:
+            - containerPort: 8070
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8070
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8070
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8070
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gatewayserver
+spec:
+  selector:
+    app: gatewayserver
+  ports:
+    - port: 8072
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gatewayserver
+spec:
+  selector:
+    matchLabels:
+      app: gatewayserver
+  template:
+    metadata:
+      labels:
+        app: gatewayserver
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: gatewayserver
+          image: gunesng022/gatewayserver:s8
+          env:
+            - name: JWT_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bank-auth
+                  key: jwt-private-key
+            - name: BANK_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bank-auth
+                  key: user-password
+            - name: BANK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bank-auth
+                  key: admin-password
+            - name: SPRING_PROFILES_ACTIVE
+              value: "staging"
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: "http://eurekaserver:8070/eureka/"
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "true"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          ports:
+            - containerPort: 8072
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8072
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8072
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8072
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts
+spec:
+  selector:
+    app: accounts
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts
+spec:
+  selector:
+    matchLabels:
+      app: accounts
+  template:
+    metadata:
+      labels:
+        app: accounts
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: accounts
+          image: gunesng022/accounts:s8
+          env:
+            - name: JWT_JWK_SET_URI
+              value: "http://gatewayserver:8072/auth/jwks"
+            - name: SPRING_PROFILES_ACTIVE
+              value: "staging"
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: "http://eurekaserver:8070/eureka/"
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "true"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bank-db
+                  key: root-password
+          ports:
+            - containerPort: 8080
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cards
+spec:
+  selector:
+    app: cards
+  ports:
+    - port: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cards
+spec:
+  selector:
+    matchLabels:
+      app: cards
+  template:
+    metadata:
+      labels:
+        app: cards
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: cards
+          image: gunesng022/cards:s8
+          env:
+            - name: JWT_JWK_SET_URI
+              value: "http://gatewayserver:8072/auth/jwks"
+            - name: SPRING_PROFILES_ACTIVE
+              value: "staging"
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: "http://eurekaserver:8070/eureka/"
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "true"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bank-db
+                  key: root-password
+          ports:
+            - containerPort: 9000
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 9000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9000
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 9000
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loans
+spec:
+  selector:
+    app: loans
+  ports:
+    - port: 8090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loans
+spec:
+  selector:
+    matchLabels:
+      app: loans
+  template:
+    metadata:
+      labels:
+        app: loans
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: loans
+          image: gunesng022/loans:s8
+          env:
+            - name: JWT_JWK_SET_URI
+              value: "http://gatewayserver:8072/auth/jwks"
+            - name: SPRING_PROFILES_ACTIVE
+              value: "staging"
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              value: "http://eurekaserver:8070/eureka/"
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "true"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bank-db
+                  key: root-password
+          ports:
+            - containerPort: 8090
+          # Uygulama acilana kadar digerleri beklesin
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8090
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8090
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8090
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 700Mi
+---
+# CPU kullanimi yuzde 70'i gecince accounts kopyasi artar (metrics-server gerekir)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: accounts
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: accounts
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
