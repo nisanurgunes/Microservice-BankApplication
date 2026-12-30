@@ -1,6 +1,7 @@
 package com.bank.cards.service;
 
 import com.bank.cards.constants.CardsConstants;
+import com.bank.cards.dto.CardSummary;
 import com.bank.cards.dto.CardsDto;
 import com.bank.cards.entity.Cards;
 import com.bank.cards.exception.CardAlreadyExistsException;
@@ -9,8 +10,11 @@ import com.bank.cards.mapper.CardsMapper;
 import com.bank.cards.repository.CardsRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -94,5 +98,18 @@ public class CardsService {
             .orElseThrow(() -> new ResourceNotFoundException("Card", "mobileNumber", mobileNumber));
     cardsRepository.deleteById(cards.getCardId());
     return true;
+  }
+
+  public CardSummary getCardSummary() {
+    List<Cards> cards = cardsRepository.findAll();
+    BigDecimal totalLimit =
+        cards.stream()
+            .map(card -> card.getTotalLimit())
+            .reduce(BigDecimal.ZERO, (sum, limit) -> sum.add(limit));
+    Map<Cards.CardType, Long> countByType =
+        cards.stream()
+            .collect(Collectors.groupingBy(card -> card.getCardType(), Collectors.counting()));
+
+    return new CardSummary(cards.size(), totalLimit, countByType);
   }
 }
