@@ -1,6 +1,7 @@
 package com.bank.cards.controller;
 
 import com.bank.cards.constants.CardsConstants;
+import com.bank.cards.dto.CardSummary;
 import com.bank.cards.dto.CardsContactInfoDto;
 import com.bank.cards.dto.CardsDto;
 import com.bank.cards.dto.ResponseDto;
@@ -100,5 +101,10 @@ public class CardsController {
   @GetMapping("/contact-info")
   public ResponseEntity<CardsContactInfoDto> getContactInfo() {
     return ResponseEntity.status(HttpStatus.OK).body(cardsContactInfoDto);
+  }
+
+  @GetMapping("/summary")
+  public ResponseEntity<CardSummary> getCardSummary() {
+    return ResponseEntity.ok(cardsService.getCardSummary());
   }
 }

@@ -34,6 +34,7 @@ public class CustomerController {
   public ResponseEntity<CustomerDetailsDto> getCustomerDetails(
       @RequestParam("accountsId") @NotBlank(message = "accountsId must not be blank")
           String accountsId) {
-    return ResponseEntity.status(HttpStatus.OK).body(customerService.getCustomerDetails(accountsId));
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(customerService.getCustomerDetails(accountsId));
   }
 }

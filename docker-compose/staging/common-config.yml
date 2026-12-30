@@ -7,13 +7,15 @@ services:
   microservice-db-config:
     extends:
       service: network-deploy-service
-    image: mysql
+    image: mysql:26.10.0
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # 127.0.0.1 sart: localhost soketi kullanir ve ilk kurulumdaki gecici sunucuyu hazir sanir
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       timeout: 10s
       retries: 10
       interval: 10s
-      start_period: 10s
+      # Ust sinir: yavas diskte ilk kurulum 9 dakika surdu; hazir olunca beklemeden gecer
+      start_period: 900s
     environment:
       MYSQL_ROOT_PASSWORD: root
 

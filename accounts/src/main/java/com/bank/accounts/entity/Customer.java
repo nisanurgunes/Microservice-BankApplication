@@ -4,7 +4,11 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
+/** Telefon benzersiz: aynı anda gelen iki kayıttan ikincisini veritabanı reddeder. */
 @Entity
+@Table(
+    indexes =
+        @Index(name = "ux_customer_mobile", columnList = "customer_mobile_number", unique = true))
 @ToString
 @AllArgsConstructor
 @NoArgsConstructor

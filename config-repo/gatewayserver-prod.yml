@@ -1,0 +1,33 @@
+server:
+  port: 8072
+
+spring:
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          - id: accounts-route
+            uri: lb://accounts
+            predicates:
+              - Path=/accounts/**
+          # SOAP hesap ozeti
+          - id: accounts-soap-route
+            uri: lb://accounts
+            predicates:
+              - Path=/ws/**
+          - id: cards-route
+            uri: lb://cards
+            predicates:
+              - Path=/cards/**
+            # /cards/fetch -> /api/fetch. RewritePath kullanma: Gateway MVC 4.1.0'da lb:// ile
+            # istegi servise degil gateway'in kendisine gonderiyor.
+            filters:
+              - StripPrefix=1
+              - PrefixPath=/api
+          - id: loans-route
+            uri: lb://loans
+            predicates:
+              - Path=/loans/**
+
+build:
+  version: "1.0"

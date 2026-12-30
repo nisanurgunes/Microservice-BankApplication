@@ -10,7 +10,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    # Outbox yarim saniyede bir sorgu attigi icin SQL yazdirmak konsolu dolduruyor
+    show-sql: false
     database-platform: org.hibernate.dialect.MySQLDialect
 
 build:

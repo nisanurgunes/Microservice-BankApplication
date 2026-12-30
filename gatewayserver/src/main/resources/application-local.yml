@@ -1,0 +1,8 @@
+# Yalnizca bu bilgisayarda deneme icin. Diger ortamlarda sifreler ortam degiskeninden gelir.
+app:
+  security:
+    users:
+      calisan:
+        password: ${BANK_USER_PASSWORD:yerel-calisan}
+      yonetici:
+        password: ${BANK_ADMIN_PASSWORD:yerel-yonetici}

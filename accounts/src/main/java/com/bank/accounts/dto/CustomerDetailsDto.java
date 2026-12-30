@@ -26,6 +26,16 @@ public class CustomerDetailsDto {
   @Schema(description = "Accounts details of the customer")
   private AccountsDto accountsDto;
 
+  /** READY: bilgi geldi, NOT_FOUND: henüz kayıt yok, UNAVAILABLE: servis cevap vermiyor. */
+  public enum PartStatus {
+    READY,
+    NOT_FOUND,
+    UNAVAILABLE
+  }
+
+  private PartStatus cardStatus;
+  private PartStatus loanStatus;
+
   @Schema(description = "Cards details of the customer")
   private CardsDto cardsDto;
 

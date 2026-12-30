@@ -1,6 +1,7 @@
 package com.bank.accounts.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -27,6 +28,13 @@ public class Accounts extends BaseEntity {
 
   @Column(name = "branch_address")
   private String branchAddress;
+
+  @Column(nullable = false, columnDefinition = "decimal(19,2) not null default 0")
+  private BigDecimal balance = BigDecimal.ZERO;
+
+  public BigDecimal getBalance() {
+    return balance;
+  }
 
   public enum AccountType {
     ACTIVE,

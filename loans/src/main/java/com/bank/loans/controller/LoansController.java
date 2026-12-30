@@ -8,6 +8,7 @@ import com.bank.loans.service.LoansService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -44,8 +45,11 @@ public class LoansController {
   public ResponseEntity<ResponseDto> createLoan(
       @RequestParam("mobileNumber")
           @Pattern(regexp = "(^$|[0-9]{10})", message = "Mobile number must be 10 digits")
-          String mobileNumber) {
-    loansService.createNewLoan(mobileNumber);
+          String mobileNumber,
+      @RequestHeader(name = "Idempotency-Key", required = false)
+          @Size(max = 100, message = "Idempotency-Key must be at most 100 characters")
+          String idempotencyKey) {
+    loansService.createNewLoan(mobileNumber, idempotencyKey);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(new ResponseDto(LoansConstants.STATUS_201, LoansConstants.MESSAGE_201));
   }

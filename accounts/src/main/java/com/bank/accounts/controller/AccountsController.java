@@ -52,6 +52,12 @@ public class AccountsController {
     return ResponseEntity.status(HttpStatus.OK).body(accountsDto);
   }
 
+  @GetMapping("/get-info-by-mobile")
+  public ResponseEntity<AccountsDto> getAccountInformationByMobile(
+      @RequestParam String mobileNumber) {
+    return ResponseEntity.ok(accountService.getAccountInformationByMobile(mobileNumber));
+  }
+
   @PutMapping("/update-status")
   public ResponseEntity<Boolean> updateAccountStatus(
       @RequestParam String accountsId, @RequestParam Accounts.AccountType accountType) {

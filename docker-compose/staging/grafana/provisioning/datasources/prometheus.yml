@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    # Iki konteyner ayni agda: servis adiyla ulasiliyor
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      # prometheus.yml icindeki scrape_interval ile ayni olmali
+      timeInterval: 15s

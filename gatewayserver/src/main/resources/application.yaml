@@ -1,0 +1,88 @@
+spring:
+  application:
+    name: gatewayserver
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  config:
+    import: "optional:configserver:http://localhost:8071,optional:configserver:http://configserver:8071"
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          - id: accounts-route
+            uri: lb://accounts
+            predicates:
+              - Path=/accounts/**
+          # SOAP hesap ozeti
+          - id: accounts-soap-route
+            uri: lb://accounts
+            predicates:
+              - Path=/ws/**
+          - id: cards-route
+            uri: lb://cards
+            predicates:
+              - Path=/cards/**
+            # /cards/fetch -> /api/fetch. RewritePath kullanma: Gateway MVC 4.1.0'da lb:// ile
+            # istegi servise degil gateway'in kendisine gonderiyor.
+            filters:
+              - StripPrefix=1
+              - PrefixPath=/api
+          - id: loans-route
+            uri: lb://loans
+            predicates:
+              - Path=/loans/**
+
+app:
+  security:
+    # RSA ozel anahtari (PKCS#8 PEM). Birden cok gateway kopyasi ayni anahtari kullanmali.
+    jwt-private-key: ${JWT_PRIVATE_KEY:}
+    token-ttl: 30m
+    users:
+      calisan:
+        password: ${BANK_USER_PASSWORD:}
+        role: USER
+      yonetici:
+        password: ${BANK_ADMIN_PASSWORD:}
+        role: ADMIN
+
+server:
+  port: 8072
+
+eureka:
+  instance:
+    preferIpAddress: true
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8070/eureka/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      probes:
+        enabled: true
+    shutdown:
+      enabled: true
+  health:
+    readinessState:
+      enabled: true
+    livenessState:
+      enabled: true
+  info:
+    env:
+      enabled: true
+
+endpoints:
+  shutdown:
+    enabled: true
+
+info:
+  app:
+    name: gatewayserver
+    description: API Gateway Microservice
+    version: 1.0.0

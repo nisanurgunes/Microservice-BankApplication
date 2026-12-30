@@ -6,7 +6,10 @@ import com.bank.accounts.entity.Accounts;
 public class AccountsMapper {
   public static AccountsDto mapToAccountsDto(Accounts accounts) {
     return new AccountsDto(
-        accounts.getAccountNumber(), accounts.getAccountType().name(), accounts.getBranchAddress());
+        accounts.getAccountNumber(),
+        accounts.getAccountType().name(),
+        accounts.getBranchAddress(),
+        accounts.getBalance());
   }
 
   public static Accounts mapToAccountsEntity(AccountsDto accountsDto) {
