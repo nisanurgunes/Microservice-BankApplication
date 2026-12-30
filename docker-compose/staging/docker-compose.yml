@@ -202,6 +202,38 @@ services:
       file: common-config.yml
       service: microservice-base-config
 
+  # PROMETHEUS (metrikleri toplar ve saklar)
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
+  # GRAFANA (Prometheus'taki metrikleri grafige cevirir)
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: grafana
+    ports:
+      # Yalnizca bu bilgisayardan erisilsin
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Dashboard'lari gormek icin giris gerekmesin (sadece goruntuleme yetkisi)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    extends:
+      file: common-config.yml
+      service: network-deploy-service
+
 networks:
   bank:
     driver: bridge
