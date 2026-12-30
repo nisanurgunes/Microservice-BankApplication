@@ -1,12 +1,12 @@
 package com.bank.accounts.event;
 
-import java.time.Instant;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /** {@code customer.registered} konusuna olay yayınlar. */
 @Component
@@ -25,21 +25,20 @@ public class CustomerEventPublisher {
   }
 
   /**
-   * Anahtar olarak telefon numarası kullanılıyor: aynı müşterinin olayları aynı bölüme (partition)
-   * düşer, böylece o müşteri için sıra korunur. Anahtar verilmezse olaylar bölümlere dağılır ve
-   * sıra garantisi kalmaz.
+   * Veritabani islemi (transaction) basariyla tamamlandiktan sonra calisir; islem geri alinirsa hic
+   * cagrilmaz.
+   *
+   * <p>Anahtar olarak telefon numarası kullanılıyor: aynı müşterinin olayları aynı bölüme
+   * (partition) düşer, böylece o müşteri için sıra korunur. Anahtar verilmezse olaylar bölümlere
+   * dağılır ve sıra garantisi kalmaz.
    *
    * <p>Gönderim asenkron. Broker'a yazılamazsa olay kaybolur; kalıcı çözüm olayı veritabanına yazıp
    * ayrı bir işle göndermek (outbox). Bu projede davranışı görünür kılmak için log var.
    */
-  public void publishCustomerRegistered(
-      String customerId, String mobileNumber, String accountNumber) {
-    CustomerRegisteredEvent event =
-        new CustomerRegisteredEvent(
-            UUID.randomUUID().toString(), customerId, mobileNumber, accountNumber, Instant.now());
-
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void publishCustomerRegistered(CustomerRegisteredEvent event) {
     kafkaTemplate
-        .send(topic, mobileNumber, event)
+        .send(topic, event.mobileNumber(), event)
         .whenComplete(
             (result, failure) -> {
               if (failure != null) {

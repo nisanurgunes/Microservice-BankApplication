@@ -4,37 +4,46 @@ import com.bank.accounts.dto.AccountsDto;
 import com.bank.accounts.dto.CustomerDto;
 import com.bank.accounts.entity.Accounts;
 import com.bank.accounts.entity.Customer;
-import com.bank.accounts.event.CustomerEventPublisher;
+import com.bank.accounts.event.CustomerRegisteredEvent;
 import com.bank.accounts.exception.CustomerAlreadyExistException;
 import com.bank.accounts.exception.ResourceNotFoundException;
 import com.bank.accounts.mapper.AccountsMapper;
 import com.bank.accounts.mapper.CustomerMapper;
 import com.bank.accounts.repository.AccountsRepository;
 import com.bank.accounts.repository.CustomerRepository;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountService {
 
   private final AccountsRepository accountsRepository;
   private final CustomerRepository customerRepository;
-  private final CustomerEventPublisher customerEventPublisher;
+  private final ApplicationEventPublisher eventPublisher;
 
   public AccountService(
       AccountsRepository accountsRepository,
       CustomerRepository customerRepository,
-      CustomerEventPublisher customerEventPublisher,
+      ApplicationEventPublisher eventPublisher,
       @Value("${address.defaultBranchAddress}") String defaultBranchAddress) {
     this.accountsRepository = accountsRepository;
     this.customerRepository = customerRepository;
-    this.customerEventPublisher = customerEventPublisher;
+    this.eventPublisher = eventPublisher;
     this.defaultBranchAddress = defaultBranchAddress;
   }
 
   private final String defaultBranchAddress;
 
+  /**
+   * Musteri ve ilk hesabi tek islemde (transaction) kaydeder: ikisi birlikte yazilir ya da birlikte
+   * geri alinir. Iki ayri commit yerine tek commit yapildigi icin veritabani baglantisi da daha
+   * kisa tutulur.
+   */
+  @Transactional
   public void createAccount(CustomerDto customerDto) {
 
     Customer customer = CustomerMapper.mapToCustomerEntity(customerDto);
@@ -55,12 +64,15 @@ public class AccountService {
 
     Accounts savedAccount = accountsRepository.save(account);
 
-    // Olay kayit islemleri bittikten sonra yayinlaniyor: tuketici, henuz yazilmamis bir
-    // musteriyi okumaya calismasin.
-    customerEventPublisher.publishCustomerRegistered(
-        savedCustomer.getCustomerId(),
-        savedCustomer.getCustomerMobileNumber(),
-        savedAccount.getAccountNumber());
+    // Bu yalnizca uygulama ici duyuru. Kafka'ya gonderim commit'ten sonra yapiliyor
+    // (CustomerEventPublisher): kayit geri alinirsa disariya olay cikmasin.
+    eventPublisher.publishEvent(
+        new CustomerRegisteredEvent(
+            UUID.randomUUID().toString(),
+            savedCustomer.getCustomerId(),
+            savedCustomer.getCustomerMobileNumber(),
+            savedAccount.getAccountNumber(),
+            Instant.now()));
   }
 
   private String generateAccountNumber() {
