@@ -1,8 +1,12 @@
 # Kullanim: .\load-tests\calistir.ps1 -Senaryo normal   (normal | yogun)
 param([ValidateSet('normal', 'yogun')][string]$Senaryo = 'normal')
 
+# Verilmezse gateway'in application-local.yml dosyasindaki yerel sifre kullanilir.
+$env:KULLANICI = 'calisan'
+$env:SIFRE = if ($env:BANK_USER_PASSWORD) { $env:BANK_USER_PASSWORD } else { 'yerel-calisan' }
+
 function Invoke-K6([string]$Ad, [string]$Hesaplar) {
-    docker run --rm -v "${PSScriptRoot}:/scripts:ro" -e "SENARYO=$Ad" -e "HESAPLAR=$Hesaplar" `
+    docker run --rm -v "${PSScriptRoot}:/scripts:ro" -e "SENARYO=$Ad" -e "HESAPLAR=$Hesaplar" -e KULLANICI -e SIFRE `
         grafana/k6:2.4.0 run --quiet /scripts/banka.js
 }
 

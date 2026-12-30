@@ -13,6 +13,11 @@ spring:
             uri: lb://accounts
             predicates:
               - Path=/accounts/**
+          # SOAP hesap ozeti
+          - id: accounts-soap-route
+            uri: lb://accounts
+            predicates:
+              - Path=/ws/**
           - id: cards-route
             uri: lb://cards
             predicates:
@@ -26,6 +31,19 @@ spring:
             uri: lb://loans
             predicates:
               - Path=/loans/**
+
+app:
+  security:
+    # RSA ozel anahtari (PKCS#8 PEM). Birden cok gateway kopyasi ayni anahtari kullanmali.
+    jwt-private-key: ${JWT_PRIVATE_KEY:}
+    token-ttl: 30m
+    users:
+      calisan:
+        password: ${BANK_USER_PASSWORD:}
+        role: USER
+      yonetici:
+        password: ${BANK_ADMIN_PASSWORD:}
+        role: ADMIN
 
 server:
   port: 8072

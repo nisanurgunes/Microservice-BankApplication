@@ -44,7 +44,7 @@ services:
       file: common-config.yml
       service: microservice-configserver-config
     ports:
-      - "8071:8071"
+      - "127.0.0.1:8071:8071"
     healthcheck:
       test: "curl --fail --silent http://localhost:8071/actuator/health/readiness | grep UP || exit 1"
       interval: 10s
@@ -57,7 +57,7 @@ services:
     image: gunesng022/eurekaserver:s8
     container_name: eurekaserver-ms-prod
     ports:
-      - "8070:8070"
+      - "127.0.0.1:8070:8070"
     environment:
       SPRING_APPLICATION_NAME: eurekaserver
       SPRING_PROFILES_ACTIVE: prod
@@ -80,8 +80,10 @@ services:
     image: gunesng022/accounts:s8
     container_name: accounts-ms-prod
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
+      # Token'i denetleyen acik anahtar gateway'den okunur
+      JWT_JWK_SET_URI: http://gatewayserver:8072/auth/jwks
       SPRING_PROFILES_ACTIVE: prod
     depends_on:
       accountsdb:
@@ -99,8 +101,10 @@ services:
     image: gunesng022/loans:s8
     container_name: loans-ms-prod
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     environment:
+      # Token'i denetleyen acik anahtar gateway'den okunur
+      JWT_JWK_SET_URI: http://gatewayserver:8072/auth/jwks
       SPRING_PROFILES_ACTIVE: prod
     depends_on:
       loansdb:
@@ -118,8 +122,10 @@ services:
     image: gunesng022/cards:s8
     container_name: cards-ms-prod
     ports:
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
     environment:
+      # Token'i denetleyen acik anahtar gateway'den okunur
+      JWT_JWK_SET_URI: http://gatewayserver:8072/auth/jwks
       SPRING_PROFILES_ACTIVE: prod
     depends_on:
       cardsdb:
@@ -140,6 +146,10 @@ services:
       - "8072:8072"
     environment:
       SPRING_APPLICATION_NAME: gatewayserver
+      # Degerleri .env dosyasindan ya da ortamdan alir; sifresi bos olan kullanici acilmaz
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      BANK_USER_PASSWORD: ${BANK_USER_PASSWORD:-}
+      BANK_ADMIN_PASSWORD: ${BANK_ADMIN_PASSWORD:-}
       SPRING_PROFILES_ACTIVE: prod
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8070/eureka/
     depends_on:

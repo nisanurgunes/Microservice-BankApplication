@@ -35,3 +35,6 @@ build/
 # Local tooling artifacts
 **/.maven-home/
 *~
+
+# JWT imza anahtari
+*.pem

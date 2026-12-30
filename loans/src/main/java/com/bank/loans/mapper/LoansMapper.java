@@ -12,7 +12,8 @@ public class LoansMapper {
         loans.getLoanType().name(),
         loans.getTotalLoan(),
         loans.getAmountPaid(),
-        loans.getOutstandingAmount());
+        loans.getOutstandingAmount(),
+        loans.getStatus().name());
   }
 
   public static Loans mapToLoansEntity(LoansDto loansDto) {

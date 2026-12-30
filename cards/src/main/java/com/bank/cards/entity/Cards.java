@@ -6,6 +6,8 @@ import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
 @Entity
+@Table(
+    indexes = @Index(name = "ux_card_mobile", columnList = "customer_mobile_number", unique = true))
 @ToString
 @AllArgsConstructor
 @NoArgsConstructor
@@ -34,6 +36,11 @@ public class Cards extends BaseEntity {
 
   @Column(name = "available_amount")
   private BigDecimal availableAmount;
+
+  /** Iki kisi ayni karti ayni anda guncellerse ikinci kayit 409 alir (optimistic locking). */
+  @Version
+  @Column(nullable = false, columnDefinition = "bigint not null default 0")
+  private Long version;
 
   public enum CardType {
     DEBIT,

@@ -28,6 +28,16 @@ public class KafkaConsumerConfig {
 
   private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
+  /**
+   * Konu burada da tanimli: cards, accounts'tan once acilirsa Kafka konuyu tek bolumle
+   * olusturuyordu ve kartlar gecikiyordu.
+   */
+  @Bean
+  public NewTopic customerRegisteredTopic(
+      @Value("${app.kafka.customer-registered-topic}") String topic) {
+    return TopicBuilder.name(topic).partitions(3).replicas(1).build();
+  }
+
   @Bean
   public NewTopic customerRegisteredDltTopic(
       @Value("${app.kafka.customer-registered-topic}") String topic) {

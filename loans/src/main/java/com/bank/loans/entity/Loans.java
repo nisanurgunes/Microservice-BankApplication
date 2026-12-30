@@ -8,6 +8,11 @@ import lombok.ToString;
 import org.hibernate.annotations.GenericGenerator;
 
 @Entity
+@Table(
+    indexes = {
+      @Index(name = "ux_loan_idempotency", columnList = "idempotency_key", unique = true),
+      @Index(name = "ix_loan_mobile", columnList = "customer_mobile_number")
+    })
 @ToString
 @AllArgsConstructor
 @NoArgsConstructor
@@ -37,6 +42,48 @@ public class Loans extends BaseEntity {
 
   @Column(name = "outstanding_amount")
   private BigDecimal outstandingAmount;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, columnDefinition = "varchar(20) not null default 'ACTIVE'")
+  private LoanStatus status = LoanStatus.PENDING;
+
+  @Column(name = "cancel_reason")
+  private String cancelReason;
+
+  /** İstemcinin verdiği anahtar: aynı istek tekrarlanırsa ikinci kredi açılmaz. */
+  @Column(name = "idempotency_key", length = 100)
+  private String idempotencyKey;
+
+  @Version
+  @Column(nullable = false, columnDefinition = "bigint not null default 0")
+  private Long version;
+
+  /** PENDING: para yatırılıyor, ACTIVE: yatırıldı, CANCELLED: yatırılamadı. */
+  public enum LoanStatus {
+    PENDING,
+    ACTIVE,
+    CANCELLED
+  }
+
+  public LoanStatus getStatus() {
+    return status;
+  }
+
+  public void setStatus(LoanStatus status) {
+    this.status = status;
+  }
+
+  public String getCancelReason() {
+    return cancelReason;
+  }
+
+  public void setCancelReason(String cancelReason) {
+    this.cancelReason = cancelReason;
+  }
+
+  public void setIdempotencyKey(String idempotencyKey) {
+    this.idempotencyKey = idempotencyKey;
+  }
 
   public enum LoanType {
     PERSONAL, // Bireysel ihtiyaç kredisi

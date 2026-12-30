@@ -10,5 +10,8 @@ public interface LoansRepository extends JpaRepository<Loans, String> {
 
   Optional<Loans> findByLoanNumber(String loanNumber);
 
-  Optional<Loans> findByCustomerMobileNumber(String customerMobileNumber);
+  /** Müşterinin birden çok kredisi olabilir; en yenisi döner. */
+  Optional<Loans> findFirstByCustomerMobileNumberOrderByCreatedAtDesc(String customerMobileNumber);
+
+  boolean existsByIdempotencyKey(String idempotencyKey);
 }

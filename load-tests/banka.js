@@ -1,6 +1,6 @@
 // Banka servislerine sahte trafik. Calistirmak icin: load-tests/calistir.ps1
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check, fail, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
 const BASE = __ENV.BASE_URL || 'http://host.docker.internal:8072'; // gateway
@@ -52,13 +52,25 @@ const kartGelmedi = new Counter('kart_gelmedi');
 // Kart henuz acilmamisken 404 beklenen bir cevap, hata sayilmasin
 const kartBekleniyor = http.expectedStatuses(200, 404);
 
-export default function () {
+// Test baslamadan bir kez giris yapilir; token butun sanal kullanicilara gecer.
+export function setup() {
+  const giris = http.post(
+    `${BASE}/auth/token`,
+    JSON.stringify({ username: __ENV.KULLANICI, password: __ENV.SIFRE }),
+    { headers: { 'Content-Type': 'application/json' }, tags: { islem: 'giris', name: 'giris' } },
+  );
+  if (giris.status !== 200) fail(`Giris yapilamadi (${giris.status}). Kullanici adi ve sifreyi kontrol et.`);
+  return { Authorization: `Bearer ${giris.json('accessToken')}` };
+}
+
+export default function (yetki) {
   // Her 10 islemden biri yeni kayit, gerisi goruntuleme
   if (HESAPLAR.length === 0 || Math.random() < 0.1) {
-    yeniMusteri();
+    yeniMusteri(yetki);
   } else {
     const id = HESAPLAR[Math.floor(Math.random() * HESAPLAR.length)];
     const res = http.get(`${BASE}/accounts/customer-details?accountsId=${id}`, {
+      headers: yetki,
       tags: { islem: 'detay', name: 'musteri-detayi' },
     });
     check(res, { 'detay geldi': (r) => r.status === 200 });
@@ -66,7 +78,7 @@ export default function () {
   sleep(1); // gercek kullanici gibi duraksa
 }
 
-export function yeniMusteri() {
+export function yeniMusteri(yetki) {
   const telefon = '5' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0');
   const kayit = http.post(
     `${BASE}/accounts/create`,
@@ -75,12 +87,13 @@ export function yeniMusteri() {
       customerEmail: 'yuk@example.com',
       customerMobileNumber: telefon,
     }),
-    { headers: { 'Content-Type': 'application/json' }, tags: { islem: 'musteri', name: 'musteri-ac' } },
+    { headers: { ...yetki, 'Content-Type': 'application/json' }, tags: { islem: 'musteri', name: 'musteri-ac' } },
   );
   if (!check(kayit, { 'musteri acildi': (r) => r.status === 201 })) return;
   const baslangic = Date.now();
 
   const kredi = http.post(`${BASE}/loans/create?mobileNumber=${telefon}`, null, {
+    headers: yetki,
     tags: { islem: 'kredi', name: 'kredi-ac' },
   });
   check(kredi, { 'kredi acildi': (r) => r.status === 201 });
@@ -88,6 +101,7 @@ export function yeniMusteri() {
   // Karti biz acmiyoruz: accounts Kafka'ya olay yaziyor, cards onu okuyup aciyor.
   while (Date.now() - baslangic < 10000) {
     const kart = http.get(`${BASE}/cards/fetch?mobileNumber=${telefon}`, {
+      headers: yetki,
       responseCallback: kartBekleniyor,
       tags: { islem: 'kart', name: 'kart-sorgula' },
     });

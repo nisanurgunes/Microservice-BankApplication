@@ -7,8 +7,19 @@ spring:
   config:
     import: "optional:configserver:http://localhost:8071,optional:configserver:http://configserver:8071"
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Token'i gateway imzalar; acik anahtar ilk istekte buradan okunur
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8072/auth/jwks}
+          # Token'daki iss alani; internet adresi degil, yalnizca karsilastirilir
+          issuer-uri: bank-gateway
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    listener:
+      # Konudaki uc bolumun her birine bir thread
+      concurrency: 3
     consumer:
       group-id: cards
       auto-offset-reset: earliest

@@ -7,16 +7,62 @@ spring:
   config:
     import: "optional:configserver:http://localhost:8071,optional:configserver:http://configserver:8071"
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Token'i gateway imzalar; acik anahtar ilk istekte buradan okunur
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8072/auth/jwks}
+          # Token'daki iss alani; internet adresi degil, yalnizca karsilastirilir
+          issuer-uri: bank-gateway
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      # Outbox olayi zaten JSON metni olarak sakliyor
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
       # Tum kopyalar yazmayi onaylamadan gonderim basarili sayilmasin.
       acks: all
       properties:
-        # Uretici kendi sinif adini basliga yazmasin: tuketici tarafta ayni paket yok.
-        spring.json.add.type.headers: false
+        # Kafka kapaliysa relay uzun sure takilmasin
+        max.block.ms: 5000
+        # Relay 10 saniye bekliyor. Istemci daha once vazgecmezse eski gonderimi arkada denemeye
+        # devam eder ve Kafka duzelince ayni olay defalarca yazilir.
+        request.timeout.ms: 4000
+        delivery.timeout.ms: 8000
+    consumer:
+      group-id: accounts
+      auto-offset-reset: earliest
+    listener:
+      concurrency: 3
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 1000
+            read-timeout: 3000
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        # Son 20 cagrinin yarisi hataliysa devre acilir, 10 sn sonra 3 deneme cagrisi yapilir
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: false
+        # "Kart henuz yok" (404) servisin bozuk oldugu anlamina gelmez
+        ignore-exceptions:
+          - feign.FeignException$NotFound
+    instances:
+      cards:
+        base-config: default
+      loans:
+        base-config: default
 
 management:
   endpoints:
@@ -51,3 +97,5 @@ info:
 app:
   kafka:
     customer-registered-topic: customer.registered
+    disbursement-requested-topic: loan.disbursement-requested
+    disbursement-result-topic: loan.disbursement-result

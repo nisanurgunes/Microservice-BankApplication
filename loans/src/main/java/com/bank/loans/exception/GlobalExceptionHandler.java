@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -36,6 +38,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
           validationErrors.put(fieldName, validationMsg);
         });
     return new ResponseEntity<>(validationErrors, HttpStatus.BAD_REQUEST);
+  }
+
+  /** Veritabanı kuralı (ör. aynı telefon) ya da eşzamanlı güncelleme çakışması. */
+  @ExceptionHandler({
+    DataIntegrityViolationException.class,
+    OptimisticLockingFailureException.class
+  })
+  public ResponseEntity<ErrorResponseDto> handleConflict(Exception exception, WebRequest request) {
+    ErrorResponseDto body =
+        new ErrorResponseDto(
+            request.getDescription(false),
+            HttpStatus.CONFLICT,
+            "Kayit zaten var ya da baska bir islem ayni anda degistirdi",
+            LocalDateTime.now());
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
   }
 
   @ExceptionHandler(Exception.class)

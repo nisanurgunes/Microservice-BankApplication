@@ -9,12 +9,13 @@ import com.bank.accounts.exception.CustomerAlreadyExistException;
 import com.bank.accounts.exception.ResourceNotFoundException;
 import com.bank.accounts.mapper.AccountsMapper;
 import com.bank.accounts.mapper.CustomerMapper;
+import com.bank.accounts.outbox.OutboxWriter;
 import com.bank.accounts.repository.AccountsRepository;
 import com.bank.accounts.repository.CustomerRepository;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,25 +24,28 @@ public class AccountService {
 
   private final AccountsRepository accountsRepository;
   private final CustomerRepository customerRepository;
-  private final ApplicationEventPublisher eventPublisher;
+  private final OutboxWriter outboxWriter;
+  private final String customerRegisteredTopic;
 
   public AccountService(
       AccountsRepository accountsRepository,
       CustomerRepository customerRepository,
-      ApplicationEventPublisher eventPublisher,
+      OutboxWriter outboxWriter,
+      @Value("${app.kafka.customer-registered-topic}") String customerRegisteredTopic,
       @Value("${address.defaultBranchAddress}") String defaultBranchAddress) {
     this.accountsRepository = accountsRepository;
     this.customerRepository = customerRepository;
-    this.eventPublisher = eventPublisher;
+    this.outboxWriter = outboxWriter;
+    this.customerRegisteredTopic = customerRegisteredTopic;
     this.defaultBranchAddress = defaultBranchAddress;
   }
 
   private final String defaultBranchAddress;
 
   /**
-   * Musteri ve ilk hesabi tek islemde (transaction) kaydeder: ikisi birlikte yazilir ya da birlikte
-   * geri alinir. Iki ayri commit yerine tek commit yapildigi icin veritabani baglantisi da daha
-   * kisa tutulur.
+   * Müşteri, ilk hesap ve "müşteri kaydoldu" olayı tek transaction'da yazılır: üçü de vardır ya da
+   * hiçbiri. Olayı Kafka'ya {@code OutboxRelay} gönderir; anahtar telefon numarasıdır, böylece aynı
+   * müşterinin olayları aynı bölüme düşer.
    */
   @Transactional
   public void createAccount(CustomerDto customerDto) {
@@ -64,9 +68,9 @@ public class AccountService {
 
     Accounts savedAccount = accountsRepository.save(account);
 
-    // Bu yalnizca uygulama ici duyuru. Kafka'ya gonderim commit'ten sonra yapiliyor
-    // (CustomerEventPublisher): kayit geri alinirsa disariya olay cikmasin.
-    eventPublisher.publishEvent(
+    outboxWriter.append(
+        customerRegisteredTopic,
+        savedCustomer.getCustomerMobileNumber(),
         new CustomerRegisteredEvent(
             UUID.randomUUID().toString(),
             savedCustomer.getCustomerId(),
@@ -76,10 +80,8 @@ public class AccountService {
   }
 
   private String generateAccountNumber() {
-    return UUID.randomUUID()
-        .toString()
-        .replaceAll("[^0-9]", "") // sadece rakamları al
-        .substring(0, 10); // ilk 10 haneyi kullan
+    return Long.toString(
+        ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L)); // 10 hane
   }
 
   public AccountsDto getAccountInformation(String accountsId) {
@@ -88,6 +90,14 @@ public class AccountService {
             .findByAccountsId(accountsId)
             .orElseThrow(() -> new ResourceNotFoundException("Account", "customerId", accountsId));
     return AccountsMapper.mapToAccountsDto(accounts);
+  }
+
+  public AccountsDto getAccountInformationByMobile(String mobileNumber) {
+    return customerRepository
+        .findByCustomerMobileNumber(mobileNumber)
+        .flatMap(customer -> accountsRepository.findByCustomerId(customer.getCustomerId()))
+        .map(AccountsMapper::mapToAccountsDto)
+        .orElseThrow(() -> new ResourceNotFoundException("Account", "mobileNumber", mobileNumber));
   }
 
   public boolean updateAccountsStatus(String accountsId, Accounts.AccountType accountType) {
@@ -120,6 +130,7 @@ public class AccountService {
     return isUpdated;
   }
 
+  @Transactional
   public boolean deleteAccount(String accountsId) {
     Accounts account =
         accountsRepository

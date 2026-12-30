@@ -29,4 +29,5 @@ public record LoansDto(
         BigDecimal amountPaid,
     @PositiveOrZero(message = "Total outstanding amount should be equal or greater than zero")
         @Schema(description = "Total outstanding amount against a loan", example = "99000")
-        BigDecimal outstandingAmount) {}
+        BigDecimal outstandingAmount,
+    @Schema(description = "PENDING, ACTIVE or CANCELLED", example = "ACTIVE") String status) {}

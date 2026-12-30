@@ -10,6 +10,11 @@ spring:
             uri: lb://accounts
             predicates:
               - Path=/accounts/**
+          # SOAP hesap ozeti
+          - id: accounts-soap-route
+            uri: lb://accounts
+            predicates:
+              - Path=/ws/**
           - id: cards-route
             uri: lb://cards
             predicates:
